@@ -1,0 +1,22 @@
+# Entorno virtual (NUNCA se sube)
+venv/
+.venv/
+env/
+
+# Caché de Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Configuración local con secretos (por si más adelante guardas una key)
+config.local.json
+.env
+*.key
+
+# Sistema / editor
+.DS_Store
+.vscode/
+*.log
+
+# Reportes exportados
+auditoria-*.json

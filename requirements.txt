@@ -1,0 +1,5 @@
+# Dependencias de Wetos Security Auditor
+# Instala con:  pip install -r requirements.txt
+
+Flask>=3.0
+requests>=2.31

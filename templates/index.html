@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wetos Security Auditor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <!-- Rejilla HUD de fondo -->
+  <div class="hud-grid" aria-hidden="true"></div>
+  <div class="hud-scanline" aria-hidden="true"></div>
+
+  <main class="console" id="console">
+
+    <!-- ENCABEZADO -->
+    <header class="top">
+      <div class="brand">
+        <span class="eyebrow">SISTEMA DE AUDITORÍA DEFENSIVA · v2.0</span>
+        <h1>WETOS<span class="dot">·</span>SECURITY<span class="dot">·</span>AUDITOR</h1>
+        <p class="tagline">Inspecciona tu propio servidor como lo vería un atacante. No ataca: detecta, interpreta y te dice qué arreglar.</p>
+      </div>
+      <div class="status" id="systemStatus">
+        <span class="status-led" id="statusLed"></span>
+        <span class="status-text" id="statusText">EN ESPERA</span>
+      </div>
+    </header>
+
+    <!-- FILA PRINCIPAL: panel de control + reactor -->
+    <section class="main-row">
+
+      <!-- PANEL DE CONTROL -->
+      <div class="panel control-panel">
+        <div class="panel-label">PANEL DE CONTROL</div>
+
+        <!-- Autorización -->
+        <label class="authz" id="authzBox">
+          <input type="checkbox" id="authorized" />
+          <span class="authz-box"></span>
+          <span class="authz-text">Soy dueño de este objetivo o tengo permiso escrito para auditarlo.</span>
+        </label>
+
+        <!-- Objetivo -->
+        <div class="field">
+          <label for="target" class="field-label">OBJETIVO (dominio o IP)</label>
+          <input type="text" id="target" placeholder="cmms.tudominio.com  o  203.0.113.10" autocomplete="off" />
+        </div>
+
+        <!-- Módulos -->
+        <div class="field">
+          <div class="field-label">MÓDULOS DE INSPECCIÓN</div>
+          <div class="chips" id="checkChips">
+            {% for c in checks %}
+            <label class="chip" title="{{ c.desc }}">
+              <input type="checkbox" value="{{ c.key }}" checked />
+              <span>{{ c.label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Acciones -->
+        <div class="actions">
+          <button id="scanBtn" class="btn btn-primary">
+            <span class="btn-glow"></span>INICIAR ESCANEO
+          </button>
+          <button id="stopBtn" class="btn btn-ghost" disabled>DETENER</button>
+          <button id="exportBtn" class="btn btn-ghost" disabled>EXPORTAR</button>
+        </div>
+
+        <p class="scope-note">Modo no destructivo. No realiza fuerza bruta real, no modifica ni borra datos.
+          La prueba de login usa un usuario falso y se detiene a los 5 intentos.</p>
+      </div>
+
+      <!-- REACTOR (gauge de postura) -->
+      <div class="panel reactor-panel">
+        <div class="panel-label">POSTURA DE SEGURIDAD</div>
+        <div class="reactor" id="reactor">
+          <svg viewBox="0 0 240 240" class="reactor-svg" id="reactorSvg">
+            <!-- anillos decorativos -->
+            <circle class="ring ring-outer" cx="120" cy="120" r="112"></circle>
+            <circle class="ring ring-mid" cx="120" cy="120" r="96"></circle>
+            <!-- pista del medidor -->
+            <circle class="gauge-track" cx="120" cy="120" r="80"></circle>
+            <!-- progreso del medidor -->
+            <circle class="gauge-fill" id="gaugeFill" cx="120" cy="120" r="80"></circle>
+            <!-- barrido de escaneo -->
+            <line class="sweep" id="sweep" x1="120" y1="120" x2="120" y2="24"></line>
+            <!-- marcas -->
+            <g class="ticks" id="ticks"></g>
+          </svg>
+          <div class="reactor-center">
+            <div class="grade" id="grade">—</div>
+            <div class="score"><span id="score">0</span><span class="score-max">/100</span></div>
+            <div class="reactor-state" id="reactorState">SIN DATOS</div>
+          </div>
+        </div>
+        <div class="counts" id="counts">
+          <div class="count" data-sev="critical"><b id="c-critical">0</b><span>Críticos</span></div>
+          <div class="count" data-sev="high"><b id="c-high">0</b><span>Altos</span></div>
+          <div class="count" data-sev="medium"><b id="c-medium">0</b><span>Medios</span></div>
+          <div class="count" data-sev="low"><b id="c-low">0</b><span>Bajos</span></div>
+          <div class="count" data-sev="info"><b id="c-info">0</b><span>Info</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VEREDICTO (interpretación) -->
+    <section class="panel verdict" id="verdict" hidden>
+      <div class="panel-label">VEREDICTO · INTERPRETACIÓN AUTOMÁTICA</div>
+      <p class="verdict-headline" id="verdictHeadline"></p>
+      <div class="verdict-urgent" id="verdictUrgent"></div>
+      <ul class="verdict-notes" id="verdictNotes"></ul>
+    </section>
+
+    <!-- TELEMETRÍA -->
+    <section class="panel telemetry">
+      <div class="panel-label">TELEMETRÍA EN VIVO</div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </section>
+
+    <!-- HALLAZGOS -->
+    <section class="panel findings-panel">
+      <div class="findings-head">
+        <div class="panel-label">HALLAZGOS</div>
+        <div class="filters" id="filters">
+          <button class="filter active" data-filter="all">Todos</button>
+          <button class="filter" data-filter="critical">Críticos</button>
+          <button class="filter" data-filter="high">Altos</button>
+          <button class="filter" data-filter="medium">Medios</button>
+          <button class="filter" data-filter="low">Bajos</button>
+          <button class="filter" data-filter="info">Info</button>
+        </div>
+      </div>
+      <div class="findings" id="findings">
+        <div class="empty" id="emptyState">Sin escaneo todavía. Configura un objetivo y pulsa <b>Iniciar escaneo</b>.</div>
+      </div>
+    </section>
+
+    <!-- PANEL DE IA (OPCIONAL) -->
+    <section class="panel ai-panel">
+      <div class="panel-label">INTERPRETACIÓN CON IA · OPCIONAL</div>
+      <p class="ai-intro">El escaneo funciona sin esto. Si quieres una explicación más rica, conecta tu propia
+        API key (no se guarda ni se comparte). Recomendado: un modelo de razonamiento de gama alta de Anthropic.
+        También sirve OpenAI, DeepSeek, o cualquier servicio compatible (Kimi, Qwen…).</p>
+
+      <div class="ai-grid">
+        <div class="field">
+          <label class="field-label" for="aiProvider">PROVEEDOR</label>
+          <select id="aiProvider">
+            {% for p in providers %}
+            <option value="{{ p.key }}"
+                    data-baseurl="{{ p.default_base_url }}"
+                    data-model="{{ p.default_model }}">{{ p.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="aiModel">MODELO</label>
+          <input type="text" id="aiModel" placeholder="nombre del modelo vigente (ver README)" autocomplete="off" />
+        </div>
+        <div class="field ai-baseurl" id="aiBaseUrlField" hidden>
+          <label class="field-label" for="aiBaseUrl">URL BASE (solo compatibles)</label>
+          <input type="text" id="aiBaseUrl" placeholder="https://api.tu-proveedor.com/v1/chat/completions" autocomplete="off" />
+        </div>
+        <div class="field ai-key-field">
+          <label class="field-label" for="aiKey">API KEY (no se guarda)</label>
+          <input type="password" id="aiKey" placeholder="pega aquí tu clave" autocomplete="off" />
+        </div>
+      </div>
+
+      <button id="aiBtn" class="btn btn-primary" disabled><span class="btn-glow"></span>INTERPRETAR CON IA</button>
+      <div class="ai-output" id="aiOutput" hidden></div>
+    </section>
+
+    <footer class="foot">
+      <span>Uso autorizado únicamente · herramienta de auto-auditoría defensiva</span>
+      <span id="reqCount"></span>
+    </footer>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
