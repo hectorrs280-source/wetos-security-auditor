@@ -40,6 +40,10 @@ urgente y qué es ruido o falso positivo.
   certificado y cabeceras "faltantes" que por el dominio sí existen).
 - Detecta **origen accesible directamente** (posible bypass del CDN): el error
   más común y peligroso al desplegar detrás de Cloudflare.
+- Avisa sobre **protección DDoS / escudo**: detecta si hay un CDN/WAF delante del
+  sitio (que da protección contra ataques de saturación). Si no lo hay, avisa
+  para que lo confirmes con tu hosting — sin afirmar de forma tajante que estás
+  desprotegido, porque eso no se puede saber con certeza solo escaneando.
 - Da un **veredicto priorizado**: qué atender primero y qué ignorar.
 
 **Interpretación con IA (opcional)** *(novedad v2.0)*

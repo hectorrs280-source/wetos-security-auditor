@@ -143,6 +143,53 @@ def analyze(ctx, findings: list[Finding]) -> dict:
             ),
         ))
 
+    # --- Escudo de protección / DDoS ----------------------------------------
+    # Solo tiene sentido hablar de "escudo delante" cuando se escanea por DOMINIO
+    # (por IP estás mirando el origen directo, no la cara pública del sitio).
+    if not signals["scanned_by_ip"]:
+        if signals["behind_cdn"]:
+            # Buena señal: hay un escudo, que de paso da protección DDoS.
+            extra_findings.append(Finding(
+                title=f"Escudo de protección detectado delante del sitio ({signals['cdn_name']})",
+                severity=Severity.INFO,
+                category="Protección DDoS / Escudo",
+                description=(
+                    "Tu sitio tiene un escudo (CDN/WAF) delante, que filtra el tráfico antes de "
+                    "que llegue a tu servidor. Entre otras cosas, esto te da protección contra "
+                    "ataques de saturación (DDoS), donde inundan tu sitio con tráfico falso para "
+                    "tumbarlo. Es una buena base de protección."
+                ),
+                evidence=f"Se detectaron señales de {signals['cdn_name']} delante del sitio.",
+                remediation=(
+                    "Sin acción urgente. Verifica que en el panel de tu escudo (ej. Cloudflare) "
+                    "la protección esté activa. Si usas un servidor propio, confirma que solo "
+                    "acepte tráfico del escudo, para que nadie pueda saltárselo."
+                ),
+            ))
+        else:
+            # No se ve escudo: NO afirmamos que esté desprotegido (no se puede saber
+            # con certeza por escaneo), pero avisamos para que lo confirme.
+            extra_findings.append(Finding(
+                title="No se detectó un escudo de protección (CDN/WAF) delante del sitio",
+                severity=Severity.LOW,
+                category="Protección DDoS / Escudo",
+                description=(
+                    "No vimos una capa intermedia (CDN/WAF) delante de tu sitio: parece responder "
+                    "directo desde tu hosting. Esa capa es la que suele filtrar tráfico malicioso "
+                    "y absorber ataques de saturación (DDoS), donde inundan tu sitio con tráfico "
+                    "falso para tumbarlo. OJO: por escaneo NO se puede saber con certeza si estás "
+                    "protegido o no; muchos hostings ya incluyen algo de protección. Esto es un "
+                    "aviso para que lo confirmes, no una afirmación de que estás desprotegido."
+                ),
+                evidence="No se detectaron señales de un CDN/WAF conocido en las cabeceras del sitio.",
+                remediation=(
+                    "Pregúntale a tu hosting si incluyen protección DDoS. Si no, una opción gratuita "
+                    "y sencilla es poner Cloudflare delante de tu dominio (sirve también para tiendas "
+                    "en hosting, no solo para servidores propios): creas una cuenta, agregas tu "
+                    "dominio y apuntas tus DNS a Cloudflare. Queda como un escudo automático."
+                ),
+            ))
+
     verdict = _build_verdict(findings, extra_findings, signals)
 
     return {
